@@ -23,6 +23,7 @@ typedef struct
 int initialize_server(Server *server);
 int start_server(Server *server);
 void close_server(Server *server);
+int check_opcode(uint16_t op_code);
 
 
 #endif

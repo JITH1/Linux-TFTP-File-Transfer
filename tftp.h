@@ -4,7 +4,7 @@
 #include<arpa/inet.h>      // Ip conversion Byte order function
 #include<stdint.h>
 
-#define SERVER_PORT                  69
+#define SERVER_PORT                  6969
 #define TRANSFER_PORT_START         20000
 #define DATA_SIZE                   512
 

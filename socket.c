@@ -4,22 +4,23 @@ int initialize_server(Server *server)
 {
     struct sockaddr_in socket_server;
 
-    if((server->sockfd = socket(AF_INET,SOCK_DGRAM,0)) == -1)
-    {
-        printf(RED"\nCan't create socket...!\n"RESET);
-        return FAILURE;
-    }
-
     memset(&socket_server,0,sizeof(socket_server));
 
     socket_server.sin_family = AF_INET;
     socket_server.sin_port = htons(server->port);
     socket_server.sin_addr.s_addr = htonl(INADDR_ANY);
 
+    if((server->sockfd = socket(AF_INET,SOCK_DGRAM,0)) == -1)
+    {
+        printf(RED"\nCan't create socket...!\n"RESET);
+        return FAILURE;
+    }
    
     printf(GREEN"\n# UDP Socket created successfully...!\n"RESET);
 
-    if(bind(server->sockfd,(struct sockaddr *)&socket_server,sizeof(socket_server)) == -1)
+    printf("Server port: %hu\n", server->port);
+
+    if(bind(server->sockfd,(struct sockaddr *)&socket_server,sizeof(socket_server)) != 0)
     {
         printf(RED"\nFaild to Associate socket with port and IP Address...!\n"RESET);
         close(server->sockfd);
@@ -57,11 +58,49 @@ int start_server(Server *server)
 
         printf("Client Port : %u\n",ntohs(client.sin_port));
 
-        printf(YELLOW"\nRecieved packets are : \n");
-
-        for(int i = 0; i < bytes ; i++)
+        if(bytes >= 2)
         {
-            printf("%02X ",(unsigned char)buffer[i]);
+            uint16_t opcode;
+            
+            memcpy(&opcode,buffer,sizeof(opcode));
+
+            opcode = ntohs(opcode);
+            
+            if(!check_opcode(opcode)) // Extract Opcode
+            { 
+               continue; 
+            }
+
+            char f_name[50] , mode[20];
+
+            char *str = (char *)buffer + 2;
+
+            char *f_end =  memchr(str,'\0',bytes-2);
+
+            int k = 0 , j = 0;
+            
+            for(int i = 0 ; str[i] != '\0' ; i++)
+            {
+                 f_name[k++] = str[i]; 
+            }
+
+            f_name[k] = '\0';
+            
+            for(int i = 1 ; f_end[i] != '\0' ; i++)
+            {
+                mode[j++] = f_end[i];
+            }
+
+            mode[j] = '\0';
+
+            printf(GREEN"\nRequested file name : %s\n",f_name);
+
+            printf(GREEN"\nRequested Mode : %s\n",mode);
+            
+        }
+        else
+        {
+            printf(RED"\nInvalid packet size...!\n"RESET);
         }
 
         printf("\n");
@@ -81,4 +120,41 @@ void close_server(Server *server)
 
     printf(GREEN"\nThe TFTP server closed...!\n"RESET);
     
+}
+
+int check_opcode(uint16_t op_code)
+{
+    switch(op_code)
+    {
+        case RRQ_OP_CODE:
+        printf(GREEN"\nRead request recieved...!\n"RESET);
+        return RRQ_OP_CODE ; 
+        break;
+
+        case WRQ_OP_CODE:
+        printf(GREEN"\nWrite request recieved...!\n"RESET);
+        return WRQ_OP_CODE;
+        break;
+
+        case DATA_OP_CODE:
+        printf(GREEN"\nData packets recieved...!\n"RESET);
+        return DATA_OP_CODE;
+        break;
+
+        case ACK_OP_CODE:
+        printf(GREEN"\nAcknowledgemet Packets recieved...!\n"RESET);
+        return ACK_OP_CODE;
+        break;
+
+        case ERROR_OP_CODE:
+        printf(GREEN"\nError packets recieved...!\n"RESET);
+        return ERROR_OP_CODE;    
+        break;
+
+        default :
+        printf(RED"\nInvalid TFTP Opcode...!\n"RESET);
+        return 0;
+        break; 
+
+    }
 }
