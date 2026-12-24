@@ -1,5 +1,7 @@
 #include "server.h"
 
+uint8_t error_frame[1024];
+
 int initialize_server(Server *server)
 {
     struct sockaddr_in socket_server;
@@ -136,12 +138,6 @@ int start_server(Server *server)
                 {
                     printf(GREEN"# Octet mode selected\n"RESET);
 
-                    if(!validate_file(f_name))
-                    {
-                        printf(RED"\nFile validation failed...!\n"RESET);
-                        exit(EXIT_FAILURE);
-                    } 
-
                     int tx_id = initialize_transfer_socket(transfer_port);
 
                     if(tx_id == FAILURE)
@@ -151,7 +147,31 @@ int start_server(Server *server)
 
                      printf(GREEN"\nChild PID: %d\n"RESET, getpid());
                      printf(GREEN"Assigned transfer port: %hu\n"RESET, transfer_port);
-                     close(tx_id);
+                     
+                    if(!validate_file(f_name))
+                    {
+                        printf(RED"\nFile validation failed...!\n"RESET);
+
+                        int len =  error_func(error_frame,FILE_NOT_FOUND);
+                        
+                        if(sendto(tx_id,error_frame,len,0,(struct sockaddr *)&client,sizeof(client)) == -1)
+                        {
+                            printf(RED"\nFailed to send error frame...!\n"RESET);
+                            exit(EXIT_FAILURE);
+                        }
+
+                        exit(EXIT_FAILURE);
+                    } 
+                    
+                    if(!send_data_packets(tx_id,&client,f_name))
+                    {
+                        printf(RED"\nData transmission failed...!\n"RESET);
+                        exit(EXIT_FAILURE);
+                    }                    
+
+                    printf(GREEN"\nData transfered successfully...!\n"RESET);
+ 
+                    close(tx_id);
 
                 }    
                 else if(strcmp(mode, "netascii") == 0)
@@ -173,6 +193,22 @@ int start_server(Server *server)
 
                     printf(GREEN"Child PID: %d\n"RESET, getpid());
                     printf(GREEN"Assigned transfer port: %hu\n"RESET, transfer_port);
+
+                    if(!validate_file(f_name))
+                    {
+                        printf(RED"\nFile validation failed...!\n"RESET);
+
+                        int len =  error_func(error_frame,FILE_NOT_FOUND);
+                        
+                        if(sendto(tx_id,error_frame,len,0,(struct sockaddr *)&client,sizeof(client)) == -1)
+                        {
+                            printf(RED"\nFailed to send error frame...!\n"RESET);
+                            exit(EXIT_FAILURE);
+                        } 
+
+                        exit(EXIT_FAILURE);
+                    } 
+
                     close(tx_id);
 
                 }
@@ -332,4 +368,106 @@ int initialize_transfer_socket(int transfer_port)
 
     return sockfd;
 
+}
+
+int error_func(uint8_t error[],int flag)
+{
+    uint16_t op_code = htons(ERROR_OP_CODE);
+    uint16_t error_code ;
+    uint8_t error_msg[30];
+
+    memcpy(error,&op_code,2);
+
+    switch(flag)
+    {
+        case UNDEFINED_ERROR:
+        error_code = htons(UNDEFINED_ERROR) ;
+        strcpy((unsigned char *)error_msg,"UNDEFINED_ERROR");
+        break;
+
+        case FILE_NOT_FOUND :
+        error_code = htons(FILE_NOT_FOUND);
+        strcpy((unsigned char *)error_msg,"FILE_NOT_FOUND");
+        break;
+
+        case ACCESS_VIOLATION :
+        error_code = htons(ACCESS_VIOLATION);
+        strcpy((unsigned char *)error_msg,"ACCESS_VIOLATION");
+        break;
+
+        case DISK_FULL:
+        error_code = htons(DISK_FULL);
+        strcpy((unsigned char *)error_msg,"DISK_FULL");
+        break;
+
+        case ILLEGAL_OPERATION:
+        error_code = htons(ILLEGAL_OPERATION);
+        strcpy((unsigned char *)error_msg,"ILLEGAL_OPERATION");
+        break;
+
+        case UNKNOWN_TID :
+        error_code = htons(UNKNOWN_TID);
+        strcpy((unsigned char *)error_msg,"UNKNOWN_TID");
+        break;
+
+        case FILE_EXISTS :
+        error_code = htons(FILE_EXISTS);
+        strcpy((unsigned char *)error_msg,"FILE_EXIST");
+        break;
+    }
+
+    memcpy(error+2,&error_code,2);
+    
+    memcpy(error+4,error_msg,strlen(error_msg)+1);
+
+    return 4 + strlen(error_msg) + 1;
+
+}
+
+int send_data_packets(int tx_id,struct sockaddr_in *client,const char *fname)
+{
+    FILE *fptr = fopen(fname,"rb");
+
+    if(fptr == NULL)
+    {
+        int len =  error_func(error_frame,FILE_NOT_FOUND);
+                        
+        if(sendto(tx_id,error_frame,len,0,(struct sockaddr *)client,sizeof(*client)) == -1)
+        {
+            printf(RED"\nFailed to send error frame...!\n"RESET);
+            exit(EXIT_FAILURE);
+        }
+
+        return FAILURE;
+    }
+
+    uint16_t block_No = 1;
+
+    uint16_t opcode = htons(DATA_OP_CODE);
+
+    uint8_t buffer[517]; 
+
+    memset(buffer,0,sizeof(buffer));
+
+    uint16_t ret = 0;
+
+    while((ret = fread(buffer+4,1,512,fptr)) != 0)
+    {
+        uint16_t net_block_No = htons(block_No);
+
+        memcpy(buffer,&opcode,2);
+        memcpy(buffer+2,&net_block_No,2);
+
+        block_No++;
+
+        if(sendto(tx_id,buffer,ret+4,0,(struct sockaddr *)client,sizeof(*client)) == -1)
+        {
+            printf(RED"\nFailed to send error frame...!\n"RESET);
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    fclose(fptr);
+
+    return SUCCESS;
 }

@@ -27,6 +27,9 @@ void close_server(Server *server);
 int check_opcode(uint16_t op_code);
 int validate_file(const char *fname);
 int initialize_transfer_socket(int transfer_port);
+int error_func(uint8_t error[],int flag);
+
+extern uint8_t error_frame[1024];
 
 
 #endif
