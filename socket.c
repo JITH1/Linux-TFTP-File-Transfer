@@ -77,21 +77,38 @@ int start_server(Server *server)
 
             char *f_end =  memchr(str,'\0',bytes-2);
 
-            int k = 0 , j = 0;
-            
-            for(int i = 0 ; str[i] != '\0' ; i++)
+            if(f_end == NULL)
             {
-                 f_name[k++] = str[i]; 
+                printf(RED"\nInvalid packet...!\n"RESET);
+                continue;
             }
 
-            f_name[k] = '\0';
+            int filename_len = f_end - str;
             
-            for(int i = 1 ; f_end[i] != '\0' ; i++)
+            if(filename_len >= sizeof(f_name))
             {
-                mode[j++] = f_end[i];
+                printf("Filename too long\n");
+                continue;
             }
 
-            mode[j] = '\0';
+            memcpy(f_name, str, filename_len);
+            f_name[filename_len] = '\0';
+
+            char *mode_start = f_end + 1;
+
+            char *mode_end = memchr(mode_start, '\0',bytes - (mode_start - (char *)buffer));
+
+            int mode_len = mode_end - mode_start;
+
+            if(mode_end == NULL)
+            {
+                printf("Invalid mode field\n");
+                continue;
+            }
+
+            memcpy(mode,mode_start,mode_len);
+            
+            mode[mode_len] ='\0';
 
             printf(GREEN"\nRequested file name : %s\n",f_name);
 
