@@ -85,7 +85,7 @@ int start_server(Server *server)
 
             int filename_len = f_end - str;
             
-            if(filename_len >= sizeof(f_name))
+            if(filename_len >= (int)sizeof(f_name))
             {
                 printf("Filename too long\n");
                 continue;
@@ -98,21 +98,53 @@ int start_server(Server *server)
 
             char *mode_end = memchr(mode_start, '\0',bytes - (mode_start - (char *)buffer));
 
-            int mode_len = mode_end - mode_start;
-
             if(mode_end == NULL)
             {
                 printf("Invalid mode field\n");
                 continue;
             }
 
+            int mode_len = mode_end - mode_start;
+
             memcpy(mode,mode_start,mode_len);
             
             mode[mode_len] ='\0';
 
+            if(strcmp(mode, "octet") != 0 &&  strcmp(mode, "netascii") != 0)
+            {
+                printf(RED"\nUnsupported transfer mode\n"RESET);
+                continue;
+            }
+
             printf(GREEN"\nRequested file name : %s\n",f_name);
 
             printf(GREEN"\nRequested Mode : %s\n",mode);
+
+            if(strcmp(mode, "octet") == 0)
+            {
+                printf(GREEN"# Octet mode selected\n"RESET);
+
+                if(!validate_file(f_name))
+                {
+                    printf(RED"\nFile validation failed...!\n"RESET);
+                    continue;
+                }
+            }
+            else if(strcmp(mode, "netascii") == 0)
+            {
+                printf(GREEN"Netascii mode selected\n"RESET);
+
+                if(!validate_file(f_name))
+                {
+                    printf(RED"\nFile validation failed...!\n"RESET);
+                    continue;
+                }
+            }
+            else
+            {
+                printf(GREEN"Unsupported transfer mode\n"RESET);
+                continue;
+            }
             
         }
         else
@@ -174,4 +206,47 @@ int check_opcode(uint16_t op_code)
         break; 
 
     }
+}
+
+int validate_file(const char *fname)
+{
+    char *str = strchr(fname,'.');
+
+    if(str == NULL)
+    {
+        printf(RED"\nInvalid File Format...!\n"RESET);
+        return FAILURE;
+    }
+
+    str = strchr(fname,' ');
+
+    if(str != NULL)
+    {
+        printf(RED"\nInvalid file format...!\n"RESET);
+        return FAILURE;
+    } 
+
+    FILE *fptr = fopen(fname,"rb");
+
+    if(fptr == NULL)
+    {
+        printf(RED"\nThe file can't found in the current directory...!\n"RESET);
+        return FAILURE;
+    }
+
+    fseek(fptr,0,SEEK_END);
+
+    size_t total_size = ftell(fptr);
+    
+    printf(GREEN"\nThe total size of the file is : %lu\n"RESET,(unsigned long)total_size);
+
+    if(total_size == 0)
+    {
+        printf(RED"\nThe file %s is empty not suitable for TFTP...!\n"RESET,fname);
+        return FAILURE;
+    }
+
+    fclose(fptr);
+
+    return SUCCESS;
 }
