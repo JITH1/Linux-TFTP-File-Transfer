@@ -149,8 +149,8 @@ int start_server(Server *server)
                         exit(EXIT_FAILURE);
                     }
 
-                     printf("Child PID: %d\n", getpid());
-                     printf("Assigned transfer port: %hu\n", transfer_port);
+                     printf(GREEN"\nChild PID: %d\n"RESET, getpid());
+                     printf(GREEN"Assigned transfer port: %hu\n"RESET, transfer_port);
                      close(tx_id);
 
                 }    
@@ -171,8 +171,8 @@ int start_server(Server *server)
                         exit(EXIT_FAILURE);
                     }
 
-                    printf("Child PID: %d\n", getpid());
-                    printf("Assigned transfer port: %hu\n", transfer_port);
+                    printf(GREEN"Child PID: %d\n"RESET, getpid());
+                    printf(GREEN"Assigned transfer port: %hu\n"RESET, transfer_port);
                     close(tx_id);
 
                 }
