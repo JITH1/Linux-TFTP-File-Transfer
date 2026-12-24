@@ -26,6 +26,7 @@ int start_server(Server *server);
 void close_server(Server *server);
 int check_opcode(uint16_t op_code);
 int validate_file(const char *fname);
+int initialize_transfer_socket(int transfer_port);
 
 
 #endif

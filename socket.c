@@ -45,7 +45,7 @@ int start_server(Server *server)
 
         printf("[PARENT %d] Waiting for client request...\n", getpid());
         fflush(stdout);
-        
+
         addr_len = sizeof(client);
 
         ssize_t bytes = recvfrom(server->sockfd,buffer,sizeof(buffer),0,(struct sockaddr *)&client,&addr_len);
@@ -64,6 +64,8 @@ int start_server(Server *server)
 
         if(bytes >= 2)
         {
+            unsigned short transfer_port = server->transfer_port++;
+
             pid_t pid = fork();
 
             if(pid == 0)
@@ -139,6 +141,18 @@ int start_server(Server *server)
                         printf(RED"\nFile validation failed...!\n"RESET);
                         exit(EXIT_FAILURE);
                     } 
+
+                    int tx_id = initialize_transfer_socket(transfer_port);
+
+                    if(tx_id == FAILURE)
+                    {
+                        exit(EXIT_FAILURE);
+                    }
+
+                     printf("Child PID: %d\n", getpid());
+                     printf("Assigned transfer port: %hu\n", transfer_port);
+                     close(tx_id);
+
                 }    
                 else if(strcmp(mode, "netascii") == 0)
                 {
@@ -149,6 +163,18 @@ int start_server(Server *server)
                         printf(RED"\nFile validation failed...!\n"RESET);
                         exit(EXIT_FAILURE);
                     }
+
+                    int tx_id = initialize_transfer_socket(transfer_port);
+
+                    if(tx_id == FAILURE)
+                    {
+                        exit(EXIT_FAILURE);
+                    }
+
+                    printf("Child PID: %d\n", getpid());
+                    printf("Assigned transfer port: %hu\n", transfer_port);
+                    close(tx_id);
+
                 }
                 else
                 {
@@ -273,4 +299,37 @@ int validate_file(const char *fname)
     fclose(fptr);
 
     return SUCCESS;
+}
+
+int initialize_transfer_socket(int transfer_port)
+{
+    struct sockaddr_in sock;
+
+    int sockfd ;
+
+    memset(&sock,0,sizeof(sock));
+ 
+    sock.sin_family  = AF_INET;  // Ipv4
+    sock.sin_port = htons(transfer_port);
+    sock.sin_addr.s_addr = htonl(INADDR_ANY);
+    
+    sockfd = socket(AF_INET,SOCK_DGRAM,0);
+
+    if(sockfd == -1)
+    {
+        printf(RED"\nFailed to create socket...!\n"RESET);
+        return FAILURE;
+    }
+
+    if(bind(sockfd,(struct sockaddr *)&sock,sizeof(sock)) == -1)
+    {
+        printf(RED"\nFailed to bind socket %d\n"RESET,sockfd);
+        close(sockfd);
+        return FAILURE;
+    }
+
+    printf(GREEN"\nTransfer port created successfully with port id : %d\n"RESET,sockfd);
+
+    return sockfd;
+
 }
