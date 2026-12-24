@@ -42,6 +42,10 @@ int start_server(Server *server)
 
     while(1)
     {
+
+        printf("[PARENT %d] Waiting for client request...\n", getpid());
+        fflush(stdout);
+        
         addr_len = sizeof(client);
 
         ssize_t bytes = recvfrom(server->sockfd,buffer,sizeof(buffer),0,(struct sockaddr *)&client,&addr_len);
@@ -60,89 +64,109 @@ int start_server(Server *server)
 
         if(bytes >= 2)
         {
-            uint16_t opcode;
+            pid_t pid = fork();
+
+            if(pid == 0)
+            {
+                close(server->sockfd);
+
+                uint16_t opcode;
             
-            memcpy(&opcode,buffer,sizeof(opcode));
+                memcpy(&opcode,buffer,sizeof(opcode));
 
-            opcode = ntohs(opcode);
+                opcode = ntohs(opcode);
             
-            if(!check_opcode(opcode)) // Extract Opcode
-            { 
-               continue; 
-            }
-
-            char f_name[50] , mode[20];
-
-            char *str = (char *)buffer + 2;
-
-            char *f_end =  memchr(str,'\0',bytes-2);
-
-            if(f_end == NULL)
-            {
-                printf(RED"\nInvalid packet...!\n"RESET);
-                continue;
-            }
-
-            int filename_len = f_end - str;
-            
-            if(filename_len >= (int)sizeof(f_name))
-            {
-                printf("Filename too long\n");
-                continue;
-            }
-
-            memcpy(f_name, str, filename_len);
-            f_name[filename_len] = '\0';
-
-            char *mode_start = f_end + 1;
-
-            char *mode_end = memchr(mode_start, '\0',bytes - (mode_start - (char *)buffer));
-
-            if(mode_end == NULL)
-            {
-                printf("Invalid mode field\n");
-                continue;
-            }
-
-            int mode_len = mode_end - mode_start;
-
-            memcpy(mode,mode_start,mode_len);
-            
-            mode[mode_len] ='\0';
-
-            if(strcmp(mode, "octet") != 0 &&  strcmp(mode, "netascii") != 0)
-            {
-                printf(RED"\nUnsupported transfer mode\n"RESET);
-                continue;
-            }
-
-            printf(GREEN"\nRequested file name : %s\n",f_name);
-
-            printf(GREEN"\nRequested Mode : %s\n",mode);
-
-            if(strcmp(mode, "octet") == 0)
-            {
-                printf(GREEN"# Octet mode selected\n"RESET);
-
-                if(!validate_file(f_name))
-                {
-                    printf(RED"\nFile validation failed...!\n"RESET);
-                    continue;
+                if(!check_opcode(opcode)) // Extract Opcode
+                { 
+                    exit(EXIT_FAILURE);
                 }
-            }
-            else if(strcmp(mode, "netascii") == 0)
-            {
-                printf(GREEN"Netascii mode selected\n"RESET);
 
-                if(!validate_file(f_name))
+                char f_name[50] , mode[20];
+
+                char *str = (char *)buffer + 2;
+
+                char *f_end =  memchr(str,'\0',bytes-2);
+
+                if(f_end == NULL)
                 {
-                    printf(RED"\nFile validation failed...!\n"RESET);
-                    continue;
+                    printf(RED"\nInvalid packet...!\n"RESET);
+                    exit(EXIT_FAILURE);
                 }
+
+                int filename_len = f_end - str;
+            
+                if(filename_len <= 0 || filename_len >= (int)sizeof(f_name))
+                {
+                    printf("Filename too long\n");
+                    exit(EXIT_FAILURE);
+                }
+
+                memcpy(f_name, str, filename_len);
+                f_name[filename_len] = '\0';
+
+                char *mode_start = f_end + 1;
+
+                char *mode_end = memchr(mode_start, '\0',bytes - (mode_start - (char *)buffer));
+
+                if(mode_end == NULL)
+                {
+                    printf("Invalid mode field\n");
+                    exit(EXIT_FAILURE);
+                }
+
+                int mode_len = mode_end - mode_start;
+
+                memcpy(mode,mode_start,mode_len);
+            
+                mode[mode_len] ='\0';
+
+                if(strcmp(mode, "octet") != 0 &&  strcmp(mode, "netascii") != 0)
+                {
+                    printf(RED"\nUnsupported transfer mode\n"RESET);
+                    exit(EXIT_FAILURE);
+                }
+
+                printf(GREEN"\nRequested file name : %s\n",f_name);
+
+                printf(GREEN"\nRequested Mode : %s\n",mode);
+
+                if(strcmp(mode, "octet") == 0)
+                {
+                    printf(GREEN"# Octet mode selected\n"RESET);
+
+                    if(!validate_file(f_name))
+                    {
+                        printf(RED"\nFile validation failed...!\n"RESET);
+                        exit(EXIT_FAILURE);
+                    } 
+                }    
+                else if(strcmp(mode, "netascii") == 0)
+                {
+                    printf(GREEN"Netascii mode selected\n"RESET);
+
+                    if(!validate_file(f_name))
+                    {
+                        printf(RED"\nFile validation failed...!\n"RESET);
+                        exit(EXIT_FAILURE);
+                    }
+                }
+                else
+                {
+                    printf(GREEN"Unsupported transfer mode\n"RESET);
+                    exit(EXIT_FAILURE);
+                }    
+
+                exit(EXIT_SUCCESS);
+
             }
-            else
+            else if(pid > 0)
             {
-                printf(GREEN"Unsupported transfer mode\n"RESET);
+                while(waitpid(-1,NULL,WNOHANG) > 0)
+                continue;
+            }
+            else if(pid == -1)
+            {
+                perror("Fork ");
                 continue;
             }
             

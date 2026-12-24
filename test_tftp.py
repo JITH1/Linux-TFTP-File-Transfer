@@ -1,20 +1,22 @@
 import socket
+import time
 
-sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+SERVER = ("127.0.0.1", 6969)
 
-server_ip = "127.0.0.1"
-server_port = 6969
+for i in range(5):
+    client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
-# Construct RRQ packet
-opcode = b'\x00\x01'
-filename = b'test.txt\x00'
-mode = b'octet\x00'
+    filename = f"test{i}.txt".encode()
 
-packet = opcode + filename + mode
+    packet = (
+        b"\x00\x01" +
+        filename + b"\x00" +
+        b"octet\x00"
+    )
 
-print("Packet:", packet)
-print("Hexadecimal:", packet.hex(' '))
+    client.sendto(packet, SERVER)
 
-sock.sendto(packet, (server_ip, server_port))
+    print(f"Request {i + 1} sent")
 
-sock.close()
+    client.close()
+    time.sleep(1)

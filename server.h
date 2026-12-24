@@ -12,6 +12,7 @@
 #include<netinet/in.h>   // IPv4 structure 
 #include<sys/socket.h>   // Socket functions
 #include<sys/types.h>    
+#include<sys/wait.h>
 
 typedef struct 
 {
