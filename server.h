@@ -28,6 +28,7 @@ int check_opcode(uint16_t op_code);
 int validate_file(const char *fname);
 int initialize_transfer_socket(int transfer_port);
 int error_func(uint8_t error[],int flag);
+int receive_ack(int tx_id,uint16_t expected_block);
 
 extern uint8_t error_frame[1024];
 

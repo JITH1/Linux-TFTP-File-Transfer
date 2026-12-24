@@ -458,16 +458,75 @@ int send_data_packets(int tx_id,struct sockaddr_in *client,const char *fname)
         memcpy(buffer,&opcode,2);
         memcpy(buffer+2,&net_block_No,2);
 
-        block_No++;
-
         if(sendto(tx_id,buffer,ret+4,0,(struct sockaddr *)client,sizeof(*client)) == -1)
         {
             printf(RED"\nFailed to send error frame...!\n"RESET);
             exit(EXIT_FAILURE);
         }
+
+        int ack_bytes = receive_ack(tx_id,block_No);
+
+        if(ack_bytes == FAILURE)
+        {
+           exit(EXIT_FAILURE);
+        }
+
+        if(ack_bytes != 4)
+        {
+           printf(RED "\nInvalid ACK packet length!\n" RESET);
+           exit(EXIT_FAILURE);
+        }
+
+        block_No++;
     }
 
     fclose(fptr);
 
     return SUCCESS;
+}
+
+int receive_ack(int tx_id,uint16_t expected_block)
+{
+    uint8_t ack_buffer[4];
+    struct sockaddr_in ack_sender;
+    socklen_t addr_len = sizeof(ack_sender);
+
+    int n ;
+    
+    if((n = recvfrom(tx_id,ack_buffer,sizeof(ack_buffer),0,(struct sockaddr *)&ack_sender,&addr_len)) == -1)
+    {
+        printf(RED"\nFailed to recieve Ack frame\n"RESET);
+        return FAILURE;
+    }
+
+    uint16_t op_code;
+
+    memcpy(&op_code,ack_buffer,2);
+
+    op_code = ntohs(op_code);
+
+    if(op_code != ACK_OP_CODE)
+    {
+        printf(RED "\nInvalid ACK opcode!\n" RESET);
+        return FAILURE;
+    }
+
+    uint16_t block_No;
+
+    memcpy(&block_No,ack_buffer+2,2);
+
+    block_No = ntohs(block_No);
+
+    if(block_No == expected_block)
+    {
+        printf(GREEN"\nReceived ACK block number: %u\n"RESET, block_No);
+    }
+    else
+    {
+        printf(RED"\nMismatched block number...!\n"RESET);
+        return FAILURE ;
+    }
+
+    return n ;
+    
 }
