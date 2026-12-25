@@ -13,6 +13,7 @@
 #include<sys/socket.h>   // Socket functions
 #include<sys/types.h>    
 #include<sys/wait.h>
+#include <sys/select.h>
 
 typedef struct 
 {
@@ -28,7 +29,12 @@ int check_opcode(uint16_t op_code);
 int validate_file(const char *fname);
 int initialize_transfer_socket(int transfer_port);
 int error_func(uint8_t error[],int flag);
-int receive_ack(int tx_id,uint16_t expected_block);
+int receive_ack(int tx_id,uint16_t expected_block,struct sockaddr_in *client);
+int handle_RRQ(char buffer[],uint16_t transfer_port,struct sockaddr_in *client,ssize_t bytes);
+int wait_for_ack(int tx_id);
+int send_data_with_retry(int tx_id,uint8_t buffer[],size_t packet_size,uint16_t block_No,struct sockaddr_in *client);
+int send_data_packets(int tx_id,struct sockaddr_in *client,const char *fname);
+int send_data_packets_netascii(int tx_id,struct sockaddr_in *client,const char *fname);
 
 extern uint8_t error_frame[1024];
 

@@ -79,144 +79,30 @@ int start_server(Server *server)
                 memcpy(&opcode,buffer,sizeof(opcode));
 
                 opcode = ntohs(opcode);
+
+                int n ;
             
-                if(!check_opcode(opcode)) // Extract Opcode
+                if(!(n = check_opcode(opcode))) // Extract Opcode
                 { 
                     exit(EXIT_FAILURE);
                 }
 
-                char f_name[50] , mode[20];
-
-                char *str = (char *)buffer + 2;
-
-                char *f_end =  memchr(str,'\0',bytes-2);
-
-                if(f_end == NULL)
+                switch(n)
                 {
-                    printf(RED"\nInvalid packet...!\n"RESET);
-                    exit(EXIT_FAILURE);
-                }
-
-                int filename_len = f_end - str;
-            
-                if(filename_len <= 0 || filename_len >= (int)sizeof(f_name))
-                {
-                    printf("Filename too long\n");
-                    exit(EXIT_FAILURE);
-                }
-
-                memcpy(f_name, str, filename_len);
-                f_name[filename_len] = '\0';
-
-                char *mode_start = f_end + 1;
-
-                char *mode_end = memchr(mode_start, '\0',bytes - (mode_start - (char *)buffer));
-
-                if(mode_end == NULL)
-                {
-                    printf("Invalid mode field\n");
-                    exit(EXIT_FAILURE);
-                }
-
-                int mode_len = mode_end - mode_start;
-
-                memcpy(mode,mode_start,mode_len);
-            
-                mode[mode_len] ='\0';
-
-                if(strcmp(mode, "octet") != 0 &&  strcmp(mode, "netascii") != 0)
-                {
-                    printf(RED"\nUnsupported transfer mode\n"RESET);
-                    exit(EXIT_FAILURE);
-                }
-
-                printf(GREEN"\nRequested file name : %s\n",f_name);
-
-                printf(GREEN"\nRequested Mode : %s\n",mode);
-
-                if(strcmp(mode, "octet") == 0)
-                {
-                    printf(GREEN"# Octet mode selected\n"RESET);
-
-                    int tx_id = initialize_transfer_socket(transfer_port);
-
-                    if(tx_id == FAILURE)
+                    case RRQ_OP_CODE:
+                    if(!handle_RRQ(buffer,transfer_port,&client,bytes))
                     {
                         exit(EXIT_FAILURE);
                     }
-
-                     printf(GREEN"\nChild PID: %d\n"RESET, getpid());
-                     printf(GREEN"Assigned transfer port: %hu\n"RESET, transfer_port);
-                     
-                    if(!validate_file(f_name))
-                    {
-                        printf(RED"\nFile validation failed...!\n"RESET);
-
-                        int len =  error_func(error_frame,FILE_NOT_FOUND);
-                        
-                        if(sendto(tx_id,error_frame,len,0,(struct sockaddr *)&client,sizeof(client)) == -1)
-                        {
-                            printf(RED"\nFailed to send error frame...!\n"RESET);
-                            exit(EXIT_FAILURE);
-                        }
-
-                        exit(EXIT_FAILURE);
-                    } 
+                    break;
                     
-                    if(!send_data_packets(tx_id,&client,f_name))
-                    {
-                        printf(RED"\nData transmission failed...!\n"RESET);
-                        exit(EXIT_FAILURE);
-                    }                    
+                    case WRQ_OP_CODE:
+                    break;
 
-                    printf(GREEN"\nData transfered successfully...!\n"RESET);
- 
-                    close(tx_id);
-
-                }    
-                else if(strcmp(mode, "netascii") == 0)
-                {
-                    printf(GREEN"Netascii mode selected\n"RESET);
-
-                    if(!validate_file(f_name))
-                    {
-                        printf(RED"\nFile validation failed...!\n"RESET);
-                        exit(EXIT_FAILURE);
-                    }
-
-                    int tx_id = initialize_transfer_socket(transfer_port);
-
-                    if(tx_id == FAILURE)
-                    {
-                        exit(EXIT_FAILURE);
-                    }
-
-                    printf(GREEN"Child PID: %d\n"RESET, getpid());
-                    printf(GREEN"Assigned transfer port: %hu\n"RESET, transfer_port);
-
-                    if(!validate_file(f_name))
-                    {
-                        printf(RED"\nFile validation failed...!\n"RESET);
-
-                        int len =  error_func(error_frame,FILE_NOT_FOUND);
-                        
-                        if(sendto(tx_id,error_frame,len,0,(struct sockaddr *)&client,sizeof(client)) == -1)
-                        {
-                            printf(RED"\nFailed to send error frame...!\n"RESET);
-                            exit(EXIT_FAILURE);
-                        } 
-
-                        exit(EXIT_FAILURE);
-                    } 
-
-                    close(tx_id);
+                    default:
+                    break;
 
                 }
-                else
-                {
-                    printf(GREEN"Unsupported transfer mode\n"RESET);
-                    exit(EXIT_FAILURE);
-                }    
 
                 exit(EXIT_SUCCESS);
 
@@ -271,21 +157,6 @@ int check_opcode(uint16_t op_code)
         return WRQ_OP_CODE;
         break;
 
-        case DATA_OP_CODE:
-        printf(GREEN"\nData packets recieved...!\n"RESET);
-        return DATA_OP_CODE;
-        break;
-
-        case ACK_OP_CODE:
-        printf(GREEN"\nAcknowledgemet Packets recieved...!\n"RESET);
-        return ACK_OP_CODE;
-        break;
-
-        case ERROR_OP_CODE:
-        printf(GREEN"\nError packets recieved...!\n"RESET);
-        return ERROR_OP_CODE;    
-        break;
-
         default :
         printf(RED"\nInvalid TFTP Opcode...!\n"RESET);
         return 0;
@@ -323,14 +194,15 @@ int validate_file(const char *fname)
     fseek(fptr,0,SEEK_END);
 
     size_t total_size = ftell(fptr);
-    
-    printf(GREEN"\nThe total size of the file is : %lu\n"RESET,(unsigned long)total_size);
 
     if(total_size == 0)
     {
         printf(RED"\nThe file %s is empty not suitable for TFTP...!\n"RESET,fname);
+        fclose(fptr);
         return FAILURE;
     }
+    
+    printf(GREEN"\nThe total size of the file is : %lu\n"RESET,(unsigned long)total_size);
 
     fclose(fptr);
 
@@ -449,46 +321,61 @@ int send_data_packets(int tx_id,struct sockaddr_in *client,const char *fname)
 
     memset(buffer,0,sizeof(buffer));
 
-    uint16_t ret = 0;
+    size_t ret = 0;
+    int zero_pack = 0;
+
+    uint16_t net_block_No ;
 
     while((ret = fread(buffer+4,1,512,fptr)) != 0)
     {
-        uint16_t net_block_No = htons(block_No);
+        
+        net_block_No = htons(block_No);
 
         memcpy(buffer,&opcode,2);
         memcpy(buffer+2,&net_block_No,2);
 
-        if(sendto(tx_id,buffer,ret+4,0,(struct sockaddr *)client,sizeof(*client)) == -1)
+        if(ret == 512)
         {
-            printf(RED"\nFailed to send error frame...!\n"RESET);
-            exit(EXIT_FAILURE);
+            zero_pack = 1;
         }
 
-        int ack_bytes = receive_ack(tx_id,block_No);
-
-        if(ack_bytes == FAILURE)
+        if(send_data_with_retry(tx_id, buffer, ret + 4,block_No, client) == FAILURE)
         {
-           exit(EXIT_FAILURE);
-        }
-
-        if(ack_bytes != 4)
-        {
-           printf(RED "\nInvalid ACK packet length!\n" RESET);
-           exit(EXIT_FAILURE);
+            fclose(fptr);
+            return FAILURE;
         }
 
         block_No++;
     }
 
+    memset(buffer,0,sizeof(buffer));
+    net_block_No = htons(block_No);
+    memcpy(buffer,&opcode,2);
+    memcpy(buffer+2,&net_block_No,2);
+
+    if(zero_pack)
+    {
+        if(send_data_with_retry(tx_id, buffer, 4,block_No, client) == FAILURE)
+        {
+            fclose(fptr);
+            return FAILURE;
+        }
+
+        zero_pack = 0;
+    }
+
     fclose(fptr);
 
     return SUCCESS;
+
 }
 
-int receive_ack(int tx_id,uint16_t expected_block)
+int receive_ack(int tx_id,uint16_t expected_block,struct sockaddr_in *client)
 {
     uint8_t ack_buffer[4];
+
     struct sockaddr_in ack_sender;
+
     socklen_t addr_len = sizeof(ack_sender);
 
     int n ;
@@ -497,6 +384,25 @@ int receive_ack(int tx_id,uint16_t expected_block)
     {
         printf(RED"\nFailed to recieve Ack frame\n"RESET);
         return FAILURE;
+    }
+
+    if(n != 4)
+    {
+        printf(RED "\nInvalid ACK packet length!\n" RESET);
+        return FAILURE;
+    }
+
+    if((ack_sender.sin_addr.s_addr != client->sin_addr.s_addr) || (ack_sender.sin_port != client->sin_port))
+    {
+        int len =  error_func(error_frame,UNKNOWN_TID);
+                        
+        if(sendto(tx_id,error_frame,len,0,(struct sockaddr *)&ack_sender,sizeof(ack_sender)) == -1)
+        {
+            printf(RED"\nFailed to send error frame...!\n"RESET);
+            exit(EXIT_FAILURE);
+        } 
+
+        return FAILURE ;
     }
 
     uint16_t op_code;
@@ -529,4 +435,73 @@ int receive_ack(int tx_id,uint16_t expected_block)
 
     return n ;
     
+}
+
+int wait_for_ack(int tx_id)
+{
+    fd_set read_fds;
+
+    struct timeval timeout;
+
+    FD_ZERO(&read_fds);
+    FD_SET(tx_id, &read_fds);
+
+    timeout.tv_sec = TIMEOUT_SEC;
+    timeout.tv_usec = 0;
+
+    int ret = select(tx_id + 1, &read_fds, NULL, NULL, &timeout);
+
+    if(ret == -1)
+    {
+        perror("select");
+        return FAILURE;
+    }
+
+    if(ret == 0)
+    {
+        printf(YELLOW "\nACK timeout occurred...!\n" RESET);
+        return FAILURE;
+    }
+
+    if(FD_ISSET(tx_id, &read_fds))
+    {
+        return SUCCESS;
+    }
+
+    return FAILURE;
+}
+
+int send_data_with_retry(int tx_id,uint8_t buffer[],size_t packet_size,uint16_t block_No,struct sockaddr_in *client)
+{
+    int retries = 0;
+
+    while(retries < MAX_RETRIES)
+    {
+        if(sendto(tx_id, buffer, packet_size, 0,(struct sockaddr *)client,sizeof(*client)) == -1)
+        {
+            perror("sendto");
+            return FAILURE;
+        }
+
+        printf("\nSending DATA block %u (attempt %d)\n",block_No, retries + 1);
+
+        if(wait_for_ack(tx_id) == SUCCESS)
+        {
+            int ack_bytes = receive_ack(tx_id, block_No, client);
+
+            if(ack_bytes != FAILURE)
+            {
+                return SUCCESS;
+            }
+
+            return FAILURE;
+        }
+
+        retries++;
+        printf(YELLOW "\nRetrying DATA block %u...\n" RESET, block_No);
+    }
+
+    printf(RED "\nMaximum retries reached for block %u\n" RESET,block_No);
+
+    return FAILURE;
 }
