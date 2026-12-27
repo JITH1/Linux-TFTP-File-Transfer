@@ -40,6 +40,11 @@ typedef enum
 
 #define CLIENT_EXIT      2
 
+#define DATA_OP_CODE        3
+#define ACK_OP_CODE         4
+#define ERROR_OP_CODE       5
+#define DATA_SIZE           512
+
 int process_command(client_info *client, char *command);
 int initialize_client(client_info *client,char *ip);
 int client_RRQ(client_info *client,char *fname,uint16_t transfer_mode);
