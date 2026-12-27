@@ -1,1 +1,5 @@
+<<<<<<< HEAD
 This file is used to transfer the TFTP file transfer protocol , and the protocol is used is UDP . Were the server client model is conccurent .
+=======
+asfaslnajn nafndfnajs
+>>>>>>> 2b16a948dd7cd3fe20e7ebd417c970ec2cd80f2d
