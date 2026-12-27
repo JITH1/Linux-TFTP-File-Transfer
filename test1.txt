@@ -1,0 +1,1 @@
+This file is used to transfer the TFTP file transfer protocol , and the protocol is used is UDP . Were the server client model is conccurent .
