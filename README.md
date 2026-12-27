@@ -271,6 +271,10 @@ Linux-TFTP-File-Transfer/
 
 ---
 
+<img width="4460" height="2656" alt="jith1-linux-tftp-file-transfer-diagram" src="https://github.com/user-attachments/assets/cfdf6605-5ffb-4e1a-b1ed-834f9716efe5" />
+
+---
+
 ## 💻 Compilation and Execution
 
 ### 1. Clone the Repository
