@@ -1,6 +1,7 @@
 CC = gcc
 CFLAGS = -Wall -Wextra
 
+<<<<<<< HEAD
 client : main.o connect.o command.o client_packet.o client_down.o
 	$(CC) $(CFLAGS) main.o connect.o command.o client_packet.o client_down.o -o client
 
@@ -23,3 +24,18 @@ clean:
 	rm -f *.o client
 
 .PHONY: clean
+=======
+server : main.o socket.o RRQ.o WRQ.o
+	$(CC) $(CFLAGS) main.o socket.o RRQ.o WRQ.o -o server
+main.o : main.c server.h
+	$(CC) $(CFLAGS) -c main.c
+socket.o : socket.c server.h
+	$(CC) $(CFLAGS) -c socket.c
+RRQ.o : RRQ.c server.h
+	$(CC) $(CFLAGS) -c RRQ.c	
+WRQ.o : WRQ.c server.h
+	$(CC) $(CFLAGS) -c WRQ.c
+	
+clean :
+	rm -f *.o server 
+>>>>>>> 8b04470 (feat : Implimented the feature for recieving the file from client)
